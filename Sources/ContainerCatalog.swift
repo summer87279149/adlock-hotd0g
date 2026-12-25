@@ -37,13 +37,14 @@ struct ContainerInfo: Identifiable, Sendable, Equatable {
 
 enum ContainerCatalog {
 
-    /// Enumerate third-party app + AppGroup containers. System containers,
-    /// protected identifiers and AdLock itself are skipped when identified.
-    /// Containers whose identifier cannot be read are kept but flagged
+    /// Enumerate app + AppGroup containers. By default (`includeSystem == false`),
+    /// system containers, protected identifiers and AdLock itself are skipped when
+    /// identified. Containers whose identifier cannot be read are kept but flagged
     /// unknown; the engine/UI exclude them from batch locking.
     ///
     /// Synchronous and potentially slow: call off the main thread.
     static func enumerate(provider: HotdogAccessProvider,
+                          includeSystem: Bool = false,
                           log: @escaping (String) -> Void) -> [ContainerInfo] {
         let selfBundleID = Bundle.main.bundleIdentifier ?? "com.muzifafa.adlock"
         var results: [ContainerInfo] = []
@@ -105,7 +106,8 @@ enum ContainerCatalog {
                                                           isAppGroup: isGroup)
                 provider.release(containerGrant)
 
-                if let identifier,
+                if !includeSystem,
+                   let identifier,
                    AdRules.shouldSkipContainer(identifier: identifier,
                                                isAppGroup: isGroup,
                                                selfBundleID: selfBundleID) {

@@ -318,9 +318,15 @@ final class AdLockViewModel: ObservableObject {
 
     // MARK: Custom paths
 
-    /// Validates off-main, then persists. Completion receives an error
-    /// message, or nil on success. Called on the main actor.
+    func isCustomPath(_ rawPath: String) -> Bool {
+        customStore.contains(path: rawPath)
+    }
+
+    /// Validates off-main, persists to custom rules, and optionally locks
+    /// immediately (works even when a full scan has not been run yet).
+    /// Completion receives an error message, or nil on success.
     func addCustomPath(rawPath: String, note: String,
+                       lockImmediately: Bool = false,
                        completion: @escaping (String?) -> Void) {
         guard carrierReady else {
             completion("carrier 未就绪，无法校验自定义路径。请先设置 carrier。")
@@ -331,24 +337,94 @@ final class AdLockViewModel: ObservableObject {
             return
         }
         isOperating = true
+        opDone = 0
+        opTotal = 1
         let provider = self.provider
         let logStore = self.logStore
         workQueue.async { [weak self] in
             let outcome = AdLockEngine.validateCustomPath(provider: provider, rawPath: rawPath)
-            Task { @MainActor in
-                guard let self else { return }
-                self.isOperating = false
-                switch outcome {
-                case .success(let canonical):
+            switch outcome {
+            case .success(let canonical):
+                var lockResult: AdOpResult?
+                if lockImmediately {
+                    let res = AdLockEngine.applyLockToPath(
+                        provider: provider,
+                        rawPath: canonical,
+                        locked: true,
+                        label: note.isEmpty ? AdPath.lastComponent(canonical) : note
+                    )
+                    lockResult = res
+                    logStore.logFromAnywhere(
+                        "\(res.success ? "✓" : "✗") 自定义目标立即锁死 \(res.path) — \(res.message)")
+                }
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.isOperating = false
+                    self.opDone = 1
                     self.customStore.addValidated(canonicalPath: canonical, note: note)
                     self.customRules = self.customStore.snapshot()
                     logStore.log("已添加自定义路径：\(canonical)")
+                    if let lockResult {
+                        self.applyResult(lockResult)
+                        self.refreshCarrier()
+                        if !lockResult.success {
+                            completion("路径已加入自定义列表，但锁死失败：\(lockResult.message)")
+                            return
+                        }
+                    }
                     completion(nil)
                     if self.hasScanned { self.scan() }
-                case .failure(let error):
+                }
+            case .failure(let error):
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.isOperating = false
                     logStore.log("自定义路径校验失败：\(rawPath) — \(error.localizedDescription)")
                     completion(error.localizedDescription)
                 }
+            }
+        }
+    }
+
+    /// Directly locks or restores a validated path inside an App/AppGroup container,
+    /// without requiring a full device scan first.
+    func setPathLocked(rawPath: String, note: String = "", locked: Bool,
+                       completion: @escaping (AdOpResult) -> Void) {
+        let canon = AdPath.canonical(rawPath)
+        let label = note.isEmpty ? AdPath.lastComponent(canon) : note
+        guard carrierReady else {
+            completion(AdOpResult(path: canon, label: label, locked: locked,
+                                  success: false, message: "carrier 未就绪，请先设置 carrier。",
+                                  mode: nil, sizeBytes: nil, hasSentinel: nil))
+            return
+        }
+        guard !isBusy else {
+            completion(AdOpResult(path: canon, label: label, locked: locked,
+                                  success: false, message: "正在扫描/操作中，请稍后再试。",
+                                  mode: nil, sizeBytes: nil, hasSentinel: nil))
+            return
+        }
+        isOperating = true
+        opDone = 0
+        opTotal = 1
+        let provider = self.provider
+        let logStore = self.logStore
+        workQueue.async { [weak self] in
+            let res = AdLockEngine.applyLockToPath(
+                provider: provider,
+                rawPath: canon,
+                locked: locked,
+                label: label
+            )
+            logStore.logFromAnywhere(
+                "\(res.success ? "✓" : "✗") \(locked ? "直接锁死" : "直接恢复") \(res.path) — \(res.message)")
+            Task { @MainActor in
+                guard let self else { return }
+                self.isOperating = false
+                self.opDone = 1
+                self.applyResult(res)
+                self.refreshCarrier()
+                completion(res)
             }
         }
     }
@@ -358,7 +434,8 @@ final class AdLockViewModel: ObservableObject {
             alertMessage = "正在扫描/操作中，请稍后再删除自定义路径。"
             return
         }
-        // Restore first if currently locked, so removal never strands a lock.
+        // Restore first if currently locked, so removal never strands a lock —
+        // even if the user hasn't run a full scan yet.
         let lockedTarget = entries.flatMap { $0.items }
             .first { $0.path == rule.path && ($0.isReadOnly || $0.hasSentinel) }
         customStore.remove(path: rule.path)
@@ -367,6 +444,8 @@ final class AdLockViewModel: ObservableObject {
         if let lockedTarget, carrierReady, !isBusy {
             logStore.log("删除前先恢复该自定义目标…")
             runBatch(targets: [lockedTarget], locked: false, title: "自定义路径恢复")
+        } else if carrierReady, !isBusy {
+            restoreBarePath(rule.path)
         } else if hasScanned && carrierReady && !isBusy {
             scan()
         }
@@ -375,22 +454,70 @@ final class AdLockViewModel: ObservableObject {
 
 // MARK: - Root
 
+enum AdLockTab: Hashable {
+    case lock
+    case files
+    case whitelist
+    case custom
+    case log
+}
+
 struct ContentView: View {
     @StateObject private var vm = AdLockViewModel()
+    @StateObject private var browserVM = SandboxBrowserViewModel()
+    @State private var selectedTab: AdLockTab = .lock
 
     var body: some View {
-        TabView {
-            LockTab()
-                .tabItem { Label("锁死", systemImage: "lock.shield") }
+        TabView(selection: $selectedTab) {
+            LockTab(onBrowsePath: { path, title, containerRoot, containerTitle in
+                browserVM.openPath(
+                    path,
+                    preferredTitle: title,
+                    containerRoot: containerRoot,
+                    containerTitle: containerTitle
+                )
+                selectedTab = .files
+            })
+            .tabItem { Label("锁死", systemImage: "lock.shield") }
+            .tag(AdLockTab.lock)
+
+            SandboxBrowserTab(browserVM: browserVM)
+                .tabItem { Label("文件", systemImage: "folder") }
+                .tag(AdLockTab.files)
+
             WhitelistTab()
                 .tabItem { Label("白名单", systemImage: "checkmark.shield") }
-            CustomPathTab()
+                .tag(AdLockTab.whitelist)
+
+            CustomPathTab(
+                browserVM: browserVM,
+                onBrowsePath: { path, title, containerRoot, containerTitle in
+                    browserVM.openPath(
+                        path,
+                        preferredTitle: title,
+                        containerRoot: containerRoot,
+                        containerTitle: containerTitle
+                    )
+                    selectedTab = .files
+                }
+            )
                 .tabItem { Label("自定义", systemImage: "plus.circle") }
+                .tag(AdLockTab.custom)
+
             LogTab(logStore: vm.logStore)
                 .tabItem { Label("日志", systemImage: "list.bullet.rectangle") }
+                .tag(AdLockTab.log)
         }
         .environmentObject(vm)
         .tint(.orange)
+        .onAppear {
+            SandboxFileService.sweepStaleStagedCopies()
+        }
+        .onChange(of: vm.entries) { _, newEntries in
+            if !newEntries.isEmpty {
+                browserVM.syncFromAdScan(entries: newEntries)
+            }
+        }
         .alert("提示", isPresented: Binding(
             get: { vm.alertMessage != nil },
             set: { if !$0 { vm.alertMessage = nil } }
@@ -406,6 +533,7 @@ struct ContentView: View {
 
 private struct LockTab: View {
     @EnvironmentObject private var vm: AdLockViewModel
+    let onBrowsePath: (String, String?, String?, String?) -> Void
     @State private var searchText = ""
     @State private var showEmptyContainers = false
     @State private var confirmLockAll = false
@@ -626,8 +754,39 @@ private struct LockTab: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
+                Button {
+                    onBrowsePath(
+                        entry.container.rootPath,
+                        entry.displayName,
+                        entry.container.rootPath,
+                        entry.displayName
+                    )
+                } label: {
+                    Image(systemName: "folder")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 32, minHeight: 32)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("查看 \(entry.displayName) 的沙盒目录")
                 if entry.identifier != nil {
                     Menu {
+                        Button {
+                            onBrowsePath(
+                                entry.container.rootPath,
+                                entry.displayName,
+                                entry.container.rootPath,
+                                entry.displayName
+                            )
+                        } label: {
+                            Label("浏览沙盒目录", systemImage: "folder")
+                        }
+                        Button {
+                            UIPasteboard.general.string = entry.container.rootPath
+                        } label: {
+                            Label("复制容器路径", systemImage: "doc.on.doc")
+                        }
+                        Divider()
                         if entry.isWhitelisted {
                             Button(role: .destructive) {
                                 vm.removeWhitelistForEntry(entry)
@@ -652,7 +811,7 @@ private struct LockTab: View {
                 }
             }
             ForEach(entry.items) { target in
-                TargetRow(target: target)
+                TargetRow(target: target, containerDisplayName: entry.displayName, onBrowsePath: onBrowsePath)
             }
         }
     }
@@ -681,6 +840,8 @@ private struct LockTab: View {
 private struct TargetRow: View {
     @EnvironmentObject private var vm: AdLockViewModel
     let target: AdTarget
+    let containerDisplayName: String
+    let onBrowsePath: (String, String?, String?, String?) -> Void
 
     private var statusText: String {
         if target.isDirectory {
@@ -728,6 +889,17 @@ private struct TargetRow: View {
                 miniBadge(statusText, color: statusColor == .yellow ? .orange : statusColor)
             }
             HStack(spacing: 6) {
+                Button {
+                    let browseDir = target.isDirectory ? target.path : AdPath.parentPath(target.path)
+                    let browseTitle = target.isDirectory ? AdPath.lastComponent(target.path) : AdPath.lastComponent(browseDir)
+                    onBrowsePath(browseDir, browseTitle, target.containerRoot, containerDisplayName)
+                } label: {
+                    Label("查看", systemImage: "folder")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .tint(.secondary)
+
                 if vm.isPathWhitelisted(target) {
                     Button {
                         vm.removeWhitelistForTarget(target)
@@ -754,6 +926,25 @@ private struct TargetRow: View {
             }
         }
         .padding(.vertical, 3)
+        .contextMenu {
+            Button {
+                let browseDir = target.isDirectory ? target.path : AdPath.parentPath(target.path)
+                let browseTitle = target.isDirectory ? AdPath.lastComponent(target.path) : AdPath.lastComponent(browseDir)
+                onBrowsePath(browseDir, browseTitle, target.containerRoot, containerDisplayName)
+            } label: {
+                Label("在「文件」中查看目录", systemImage: "folder")
+            }
+            Button {
+                UIPasteboard.general.string = target.path
+            } label: {
+                Label("复制完整路径", systemImage: "doc.on.doc")
+            }
+            Button {
+                UIPasteboard.general.string = target.relativePath
+            } label: {
+                Label("复制相对路径", systemImage: "doc.on.clipboard")
+            }
+        }
     }
 
     @ViewBuilder
@@ -902,52 +1093,79 @@ private struct WhitelistTab: View {
 
 private struct CustomPathTab: View {
     @EnvironmentObject private var vm: AdLockViewModel
+    @ObservedObject var browserVM: SandboxBrowserViewModel
+    let onBrowsePath: (String, String?, String?, String?) -> Void
+
     @State private var rawPath = ""
     @State private var note = ""
     @State private var errorText: String?
+    @State private var statusBanner: String?
+    @State private var showSandboxPicker = false
+    @State private var confirmLockNow = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
+                    Button {
+                        showSandboxPicker = true
+                    } label: {
+                        Label("浏览 App 沙盒选择广告目录…", systemImage: "folder.badge.plus")
+                            .fontWeight(.semibold)
+                    }
+                    .disabled(!vm.carrierReady || vm.isBusy)
+
                     TextField("/private/var/mobile/Containers/Data/Application/<UUID>/Library/Caches/SplashAd",
                               text: $rawPath, axis: .vertical)
                         .font(.system(.footnote, design: .monospaced))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled(true)
                         .lineLimit(2...5)
-                    TextField("备注（可选，如：某某开屏广告缓存）", text: $note)
+                    TextField("备注（可选，如：钉钉开屏广告缓存）", text: $note)
                         .font(.subheadline)
                     if let errorText {
                         Label(errorText, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
                             .foregroundStyle(.red)
                     }
+                    if let statusBanner {
+                        Label(statusBanner, systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    }
                     Button {
                         if let clip = UIPasteboard.general.string {
                             rawPath = clip.trimmingCharacters(in: .whitespacesAndNewlines)
+                            errorText = nil
                         }
                     } label: {
                         Label("从剪贴板粘贴路径", systemImage: "doc.on.clipboard")
                     }
                     Button {
-                        submit()
+                        submit(lockImmediately: false)
                     } label: {
-                        Label("校验并加入锁死列表", systemImage: "checkmark.shield.fill")
+                        Label("校验并加入自定义列表", systemImage: "checkmark.shield")
+                    }
+                    .disabled(rawPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              || vm.isBusy || !vm.carrierReady)
+                    Button {
+                        confirmLockNow = true
+                    } label: {
+                        Label("校验加入并立即锁死", systemImage: "lock.shield.fill")
                             .fontWeight(.semibold)
                     }
                     .disabled(rawPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || vm.isBusy || !vm.carrierReady)
                     if !vm.carrierReady {
-                        Text("carrier 未就绪，无法校验自定义路径。")
+                        Text("carrier 未就绪，无法浏览沙盒或校验自定义路径。")
                             .font(.caption)
                             .foregroundStyle(.orange)
                     }
                 } header: {
                     Text("添加自定义广告目录 / 文件")
                 } footer: {
-                    Text("路径必须位于应用或 AppGroup 容器内部且真实存在；容器根、Documents/Library/Caches/tmp/Preferences 等危险根、"
-                         + "符号链接、主偏好 plist 与系统容器会被安全拦截。/var 与 /private/var 两种写法均可。")
+                    Text("推荐直接点「浏览 App 沙盒选择广告目录…」，搜索目标应用（如钉钉）后钻进具体广告目录点选定即可，免手敲 UUID。"
+                         + "容器根、Documents/Library/Caches/tmp/Preferences 等危险根目录会被安全拦截。")
                 }
 
                 Section {
@@ -956,7 +1174,7 @@ private struct CustomPathTab: View {
                             .foregroundStyle(.secondary)
                     }
                     ForEach(vm.customRules) { rule in
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 6) {
                             Text(AdPath.lastComponent(rule.path))
                                 .font(.subheadline.weight(.medium))
                             Text(rule.path)
@@ -969,7 +1187,50 @@ private struct CustomPathTab: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
+                            HStack(spacing: 8) {
+                                Button {
+                                    let ref = AdPath.containerRef(forPath: rule.path)
+                                    let ext = (rule.path as NSString).pathExtension.lowercased()
+                                    let browseDir = ["json", "plist", "xml", "txt", "db", "sqlite"].contains(ext)
+                                        ? AdPath.parentPath(rule.path)
+                                        : rule.path
+                                    onBrowsePath(
+                                        browseDir,
+                                        AdPath.lastComponent(browseDir),
+                                        ref?.rootPath,
+                                        nil
+                                    )
+                                } label: {
+                                    Label("浏览", systemImage: "folder")
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .tint(.secondary)
+
+                                Spacer(minLength: 4)
+
+                                Button {
+                                    applyRuleLock(rule, locked: false)
+                                } label: {
+                                    Label("恢复", systemImage: "lock.open")
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .tint(.green)
+                                .disabled(!vm.carrierReady || vm.isBusy)
+
+                                Button {
+                                    applyRuleLock(rule, locked: true)
+                                } label: {
+                                    Label("锁死", systemImage: "lock.fill")
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                                .tint(.orange)
+                                .disabled(!vm.carrierReady || vm.isBusy)
+                            }
                         }
+                        .padding(.vertical, 3)
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
                                 vm.removeCustomPath(rule: rule)
@@ -981,12 +1242,34 @@ private struct CustomPathTab: View {
                 } header: {
                     Text("自定义路径（\(vm.customRules.count)）")
                 } footer: {
-                    Text("删除时若该目标处于锁定状态，会先自动恢复读写再删除规则，避免留下无主的锁。")
+                    Text("删除时会自动尝试恢复该路径的读写权限再删除规则，避免留下无主的锁。")
                 }
             }
             .listStyle(.insetGrouped)
             .navigationTitle("自定义路径")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showSandboxPicker) {
+                SandboxAdTargetPickerSheet(browserVM: browserVM) { picked in
+                    rawPath = picked.path
+                    if note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        note = picked.suggestedNote
+                    }
+                    errorText = nil
+                    statusBanner = "已选定路径，可点击「校验加入并立即锁死」或先加入列表。"
+                }
+            }
+            .confirmationDialog(
+                "加入并立即锁死该路径？",
+                isPresented: $confirmLockNow,
+                titleVisibility: .visible
+            ) {
+                Button("立即清空并锁死", role: .destructive) {
+                    submit(lockImmediately: true)
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("将清空「\(AdPath.lastComponent(rawPath))」内现有文件并锁为只读（目录 0555 + sentinel，文件 0444）；随时可点「恢复」解锁。")
+            }
             .onAppear {
                 if rawPath.isEmpty,
                    let clip = UIPasteboard.general.string?
@@ -998,14 +1281,28 @@ private struct CustomPathTab: View {
         }
     }
 
-    private func submit() {
+    private func submit(lockImmediately: Bool) {
         errorText = nil
-        vm.addCustomPath(rawPath: rawPath, note: note) { error in
+        statusBanner = nil
+        vm.addCustomPath(rawPath: rawPath, note: note, lockImmediately: lockImmediately) { error in
             if let error {
                 errorText = error
             } else {
                 rawPath = ""
                 note = ""
+                statusBanner = lockImmediately ? "已校验加入并完成锁死。" : "已校验并加入自定义列表。"
+            }
+        }
+    }
+
+    private func applyRuleLock(_ rule: CustomPathRule, locked: Bool) {
+        errorText = nil
+        statusBanner = nil
+        vm.setPathLocked(rawPath: rule.path, note: rule.note, locked: locked) { result in
+            if result.success {
+                statusBanner = "\(AdPath.lastComponent(rule.path))：\(result.message)"
+            } else {
+                errorText = result.message
             }
         }
     }

@@ -93,6 +93,11 @@ fi
 mkdir -p "$PAYLOAD_DIR"
 cp -R "$APP_PATH" "$PAYLOAD_DIR/AdLock.app"
 
+# Strip local debug stabs (N_SO/N_OSO/N_AST) so absolute build machine paths
+# are never embedded in the distributed unsigned IPA. Use xcrun strip to
+# ensure Apple's toolchain strip is invoked rather than a third-party strip.
+xcrun strip -S "$PAYLOAD_DIR/AdLock.app/AdLock"
+
 # Unsigned builds embed no entitlements. Ship the entitlements plist inside
 # the .app so the signing tool (and a human) can see/apply exactly the
 # App Group + Siri entitlements this build expects. It is inert until a

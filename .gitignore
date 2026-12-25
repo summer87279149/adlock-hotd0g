@@ -1,0 +1,15 @@
+# Build artifacts & Xcode user state
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+*.xcuserdata/
+xcuserdata/
+.DS_Store
+
+# Generated at build time from assets/AppIcon.png.b64
+Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+
+# Local agent notes & private signing scripts (never commit personal certs/UDIDs)
+AGENTS.md
+scripts/sign-ipa.sh

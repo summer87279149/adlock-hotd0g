@@ -67,7 +67,7 @@ enum AccessError: LocalizedError, Equatable {
     }
 }
 
-final class HotdogAccessProvider {
+final class HotdogAccessProvider: @unchecked Sendable {
     static let shared = HotdogAccessProvider()
 
     private struct CacheEntry {

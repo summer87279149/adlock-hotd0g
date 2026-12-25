@@ -9,9 +9,24 @@ Erosion-CN 的开屏广告精准封锁功能，整条链换成 **hotd0g**，在 
 
 不做 MobileGestalt，不做别的系统修改——就一件事：开屏广告，锁死。
 
-> 本仓库为 muzifafa 的修复版，基于下列上游项目（GPL-3.0）。
+> 本仓库（[summer87279149/adlock-hotd0g](https://github.com/summer87279149/adlock-hotd0g)）Fork 自 [muzifafa/adlock-hotd0g](https://github.com/muzifafa/adlock-hotd0g)（GPL-3.0），在原版 iOS 27.3 开屏广告精准封锁的基础上，新增跨 App 沙盒文件浏览器、可视化广告目录选择器和更多开屏广告规则，可直接构建或从 Actions 下载未签名 IPA 供自签使用。
+
+## 本 Fork 新增改动（基于 muzifafa/adlock-hotd0g）
+
+1. **跨 App 沙盒「文件」浏览器**（`Sources/SandboxBrowser/`）：
+   - 新增「文件」Tab，按应用与 AppGroup 容器分类浏览沙盒目录，支持搜索应用名 / Bundle ID、路径导航、目录排序、查看文件详情与预览（文本 / JSON / Plist / 图片）、一键复制路径。
+   - 「锁死」页中的扫描结果支持直接点击「在『文件』中查看目录」或「浏览沙盒目录」，方便核对广告缓存实际内容。
+2. **自定义广告目录可视化选择与即时锁死**：
+   - 「自定义」页新增「浏览 App 沙盒选择广告目录…」，可直接钻进目标 App 沙盒点选广告目录，不用手敲容器 UUID。
+   - 支持「校验加入并立即锁死」，以及对单条自定义路径直接执行「锁死 / 恢复」；所有操作仍走统一安全校验（拒绝容器根、系统容器与受保护目录）。
+3. **扩充开屏广告规则与中文应用名**（`Sources/AdRules.swift`）：
+   - 新增内置 App 候选路径：**钉钉**（`Documents/splash_screen`、`Library/Caches/exclusive_operation_screen`）、**京东快递**（`Library/Caches/startADImage`、`JADYun`、`JDAdSDK`）。
+   - 新增 13 条第三方广告 SDK 缓存目录规则：穿山甲/优量汇变体（`com.csjadsdk.bumedia`、`gdt_sdk_caches`、`com_qq_e_download`）以及智数 / Taku ADX（`SmartdigimktSDK`）、创见（`CJMobileAd`）、旺脉（`WangMai` / `U_adwangmai_sdk`）、趣盟（`QuMengAdSDK`）、美数（`MSAdSDK`）、章鱼（`OctAdSDK`）、聚量（`PTGAdSDK`）、领烨（`LYJTAdSDK` / `LingYeAdSDK`）。
+   - 补齐 46 个常用 App 的中文显示名（微信、QQ、企业微信、支付宝、抖音、快手、拼多多、钉钉、飞书、京东快递、海雀等），减少裸 Bundle ID 显示。
 
 ## 致谢与来源
+
+- [muzifafa/adlock-hotd0g](https://github.com/muzifafa/adlock-hotd0g)：本 Fork 的直接上游，完成了 iOS 27.3 hotd0g 链路适配、carrier 自动发现与容器名识别。
 
 - [jailbreakdotparty/Erosion](https://github.com/jailbreakdotparty/Erosion)：上游原作。
 - [Kianuni/Erosion-CN](https://github.com/Kianuni/Erosion-CN)：开屏广告精准封锁

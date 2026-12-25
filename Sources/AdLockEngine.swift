@@ -146,6 +146,18 @@ enum AdLockEngine {
         return (canon, ref)
     }
 
+    /// Returns nil when `raw` passes static safety checks to be a custom ad
+    /// lock target, or a concise Chinese explanation when it is blocked.
+    static func customTargetRestrictionReason(forPath raw: String,
+                                              knownIdentifier: String? = nil) -> String? {
+        do {
+            _ = try validateTargetPath(raw, knownIdentifier: knownIdentifier)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     struct TargetStat: Sendable {
         let isDirectory: Bool
         let mode: Int
@@ -558,31 +570,45 @@ enum AdLockEngine {
         }
     }
 
-    /// Convenience for restoring a bare path (e.g. whitelist-by-path before
-    /// any scan). Builds a minimal target from the path itself.
-    static func restorePath(provider: HotdogAccessProvider, rawPath: String) -> AdOpResult {
+    /// Locks or restores a bare path (e.g. from the Sandbox Browser or Custom
+    /// Path tab without requiring a prior full scan). Performs full container
+    /// identity & safety validation under live grants before modifying anything.
+    static func applyLockToPath(provider: HotdogAccessProvider,
+                                rawPath: String,
+                                locked: Bool,
+                                label: String? = nil) -> AdOpResult {
         let canon = AdPath.canonical(rawPath)
+        let resolvedLabel = (label?.isEmpty == false ? label! : AdPath.lastComponent(canon))
         guard let ref = AdPath.containerRef(forPath: canon), !ref.relativePath.isEmpty else {
-            return AdOpResult(path: canon, label: AdPath.lastComponent(canon),
-                              locked: false, success: false,
+            return AdOpResult(path: canon, label: resolvedLabel,
+                              locked: locked, success: false,
                               message: "不在应用/AppGroup 容器内", mode: nil,
                               sizeBytes: nil, hasSentinel: nil)
         }
+        var identifier: String?
         var isDir = false
-        // Best-effort type probe under grant; setLocked re-checks anyway.
         _ = try? withGrants(provider: provider, containerRoot: ref.rootPath,
                             targetPath: canon, write: false) {
+            let (id, _) = ContainerCatalog.readIdentifier(
+                containerRoot: ref.rootPath, isAppGroup: ref.isAppGroup)
+            identifier = id
             if let info = try? statTarget(canonical: canon, ref: ref) {
                 isDir = info.isDirectory
             }
         }
         let target = AdTarget(path: canon, containerRoot: ref.rootPath,
-                              containerIdentifier: nil, isAppGroup: ref.isAppGroup,
+                              containerIdentifier: identifier, isAppGroup: ref.isAppGroup,
                               relativePath: ref.relativePath,
-                              label: AdPath.lastComponent(canon),
-                              isDirectory: isDir, isCustom: false, isWhitelisted: true,
+                              label: resolvedLabel,
+                              isDirectory: isDir, isCustom: true, isWhitelisted: false,
                               sizeBytes: 0, mode: 0, hasSentinel: false)
-        return setLocked(provider: provider, target: target, locked: false)
+        return setLocked(provider: provider, target: target, locked: locked)
+    }
+
+    /// Convenience for restoring a bare path (e.g. whitelist-by-path before
+    /// any scan). Builds a minimal target from the path itself.
+    static func restorePath(provider: HotdogAccessProvider, rawPath: String) -> AdOpResult {
+        applyLockToPath(provider: provider, rawPath: rawPath, locked: false)
     }
 
     /// Sequential batch; one failure never stops the rest.
