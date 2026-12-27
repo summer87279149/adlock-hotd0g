@@ -111,6 +111,14 @@ enum AdRules {
         "gromoread": "GroMore 聚合广告",
         "ttadsplashsimplecache": "穿山甲开屏广告缓存 (TTAdSplashSimpleCache)",
         "com.csjadsdk.bumedia": "穿山甲媒体缓存 (CSJAdSDK)",
+        "com.buadsdk.bumedia": "穿山甲媒体缓存 (BUAdSDK)",
+        "com.pangle.bumedia": "穿山甲媒体缓存 (Pangle)",
+        "com.hackemist.csjsdimagecache": "穿山甲图片缓存 (CSJSDImageCache)",
+        "com.bytedance.adunion.bu_sdimagecache": "穿山甲联盟图片缓存 (BU_SDImageCache)",
+        "csj_spalshcaches": "穿山甲开屏广告缓存 (csj_spalshCaches)",
+        "csj_rewardfullcaches": "穿山甲激励/全屏广告缓存 (csj_rewardfullCaches)",
+        "bu_rewardcaches": "穿山甲激励广告缓存 (bu_rewardCaches)",
+        "cn_buadsdk_file_cache": "菜鸟穿山甲文件缓存 (cn_buadsdk_file_cache)",
         // 腾讯优量汇 / TAD
         "gdtmobsdk": "腾讯优量汇 (GDTMobSDK)",
         "gdt_splash": "优量汇开屏缓存",
@@ -201,7 +209,29 @@ enum AdRules {
         "xyadcache": "小红书广告缓存",
         "qmadcache": "QQ音乐广告缓存",
         "xmlyadcache": "喜马拉雅广告缓存",
-        "com.pinterest.pindiskcache.cnlaunchsplashfilediskcache": "菜鸟开屏广告缓存 (CNLaunchSplash)"
+        "com.pinterest.pindiskcache.cnlaunchsplashfilediskcache": "菜鸟开屏广告缓存 (CNLaunchSplash)",
+        "com.pinterest.cnsplashdiskcache.cnghomesecondfloordiskfilecache": "菜鸟开屏/首页二楼缓存 (CNSplashDiskCache)",
+        "cnadrecommendflyvideoview": "菜鸟飞萤推荐视频广告缓存",
+        "cnadrecommendvideoview": "菜鸟推荐视频广告缓存",
+        "cnadrecommendvideo": "菜鸟推荐视频广告缓存",
+        "adx_prefetch_data": "菜鸟 ADX 预加载广告缓存 (adx_prefetch_data)",
+        "com.aweme.ad.twistimage": "抖音广告图片缓存 (com.aweme.ad.twistImage)",
+        "com.aweme.commerce": "抖音商业化广告缓存 (com.aweme.commerce)",
+        "tmeadcachefinder": "QQ音乐 TMEAd 广告索引缓存",
+        "tmeadhybrid": "QQ音乐 TMEAd 混合广告缓存",
+        "tmeadmob": "QQ音乐 TMEAd 广告缓存",
+        "tmeadnative": "QQ音乐 TMEAd 原生广告缓存",
+        "tmeadoperatescache": "QQ音乐 TMEAd 运营广告缓存",
+        "tmeadreward": "QQ音乐 TMEAd 激励广告缓存",
+        "tmeadvectorlayout": "QQ音乐 TMEAd 广告布局缓存",
+        "tencent_gdtmob": "优量汇广告 SDK 缓存 (tencent_gdtmob)",
+        "tencent_gdtimg": "优量汇广告图片缓存 (tencent_gdtimg)",
+        "gdttangramsplash-mosaic": "优量汇动态开屏渲染组件 (GDTTangramSplash-mosaic)",
+        "tmeadmedia": "TMEAd 临时广告素材",
+        "tmeadsplash": "TMEAd 临时开屏广告素材",
+        "gdtmedia": "优量汇临时广告素材",
+        "topview": "抖音 TopView 联动开屏视频缓存",
+        "aweme_splash_preload_resource": "抖音开屏互动动效预加载资源"
     ]
 
     // MARK: - Single-file splash/ad configs
@@ -222,7 +252,8 @@ enum AdRules {
         "launch_ad.plist": "启动广告配置 (Plist)",
         "xhlaunchad.plist": "XHLaunchAd 配置 (Plist)",
         "ad_splash.plist": "开屏广告配置 (Plist)",
-        "wb_ad_cache.plist": "微博广告配置 (Plist)"
+        "wb_ad_cache.plist": "微博广告配置 (Plist)",
+        "cnglaunchsplashprefetchads.plist": "菜鸟开屏预加载广告配置 (Plist)"
     ]
 
     /// Extensions eligible for the pattern-based single-file match
@@ -264,9 +295,36 @@ enum AdRules {
             .init(relativePath: "Documents/AdCache", label: "网易云广告缓存")
         ],
         "com.tencent.QQMusic": [
-            .init(relativePath: "Library/Caches/QMAdCache", label: "QQ音乐开屏广告缓存"),
-            .init(relativePath: "Documents/QMAdCache", label: "QQ音乐广告缓存"),
-            .init(relativePath: "Library/Caches/TADCache", label: "腾讯广告缓存 (TAD)")
+            .init(relativePath: "Library/Application Support/com.tencent.QQMusic/iData/iFlashScreen",
+                  label: "QQ音乐开屏广告素材 (iFlashScreen)"),
+            .init(relativePath: "Library/Application Support/com.tencent.QQMusic/iData/iAD",
+                  label: "QQ音乐广告配置 (iAD)"),
+            .init(relativePath: "Library/Application Support/com.tencent.QQMusic/iData/iAdStatInfo",
+                  label: "QQ音乐广告统计 (iAdStatInfo)"),
+            .init(relativePath: "Library/Application Support/com.tencent.QQMusic/iData/ADStat",
+                  label: "QQ音乐广告统计 (ADStat)"),
+            .init(relativePath: "Library/Application Support/com.tencent.QQMusic/iData/TmeAd",
+                  label: "QQ音乐 TMEAd 广告配置 (TmeAd)"),
+            .init(relativePath: "Library/Application Support/com.tencent.QQMusic/iData/playerTurnOverAd",
+                  label: "QQ音乐播放器翻转广告 (playerTurnOverAd)"),
+            .init(relativePath: "Library/Caches/TMEAdCacheFinder",
+                  label: "QQ音乐 TMEAd 广告索引缓存 (TMEAdCacheFinder)"),
+            .init(relativePath: "Library/TMEAdHybrid", label: "QQ音乐 TMEAd 混合广告缓存"),
+            .init(relativePath: "Library/TMEAdMob", label: "QQ音乐 TMEAd 广告缓存 (TMEAdMob)"),
+            .init(relativePath: "Library/TMEAdNative", label: "QQ音乐 TMEAd 原生广告缓存"),
+            .init(relativePath: "Library/TMEAdOperatesCache", label: "QQ音乐 TMEAd 运营广告缓存"),
+            .init(relativePath: "Library/TMEAdReward", label: "QQ音乐 TMEAd 激励广告缓存"),
+            .init(relativePath: "Library/TMEAdVectorLayout", label: "QQ音乐 TMEAd 广告布局缓存"),
+            .init(relativePath: "Library/tencent_gdtmob", label: "QQ音乐优量汇广告 SDK 缓存 (tencent_gdtmob)"),
+            .init(relativePath: "Library/Caches/default/tencent_gdtimg",
+                  label: "QQ音乐优量汇广告图片缓存 (tencent_gdtimg)"),
+            .init(relativePath: "tmp/tmeadmedia", label: "QQ音乐 TMEAd 临时广告素材"),
+            .init(relativePath: "tmp/tmeadsplash", label: "QQ音乐 TMEAd 临时开屏广告素材"),
+            .init(relativePath: "tmp/gdtmedia", label: "QQ音乐优量汇临时广告素材"),
+            .init(relativePath: "Documents/GDT", label: "QQ音乐优量汇广告缓存 (GDT)"),
+            .init(relativePath: "Documents/FusionSDK", label: "QQ音乐 Fusion 广告素材缓存"),
+            .init(relativePath: "Documents/DKDynamicSDK/business/GDTTangramSplash-mosaic",
+                  label: "QQ音乐优量汇动态开屏组件 (GDTTangramSplash-mosaic)")
         ],
         "tv.danmaku.bilianime": [
             .init(relativePath: "Library/Caches/SplashAd", label: "B站开屏广告缓存"),
@@ -325,6 +383,18 @@ enum AdRules {
         "com.dragon.read": [
             .init(relativePath: "Documents/TTAdSplashSimpleCache", label: "番茄小说开屏广告缓存 (TTAdSplashSimpleCache)")
         ],
+        "com.ss.iphone.ugc.aweme": [
+            .init(relativePath: "Documents/TTAdSplashSimpleCache",
+                  label: "抖音开屏广告缓存 (TTAdSplashSimpleCache)"),
+            .init(relativePath: "Library/Caches/com.aweme.ad.twistImage",
+                  label: "抖音广告图片缓存 (com.aweme.ad.twistImage)"),
+            .init(relativePath: "Library/Caches/com.aweme.commerce",
+                  label: "抖音商业化广告缓存 (com.aweme.commerce)"),
+            .init(relativePath: "Library/Caches/TTPlayerCache/topview",
+                  label: "抖音 TopView 联动开屏视频缓存 (topview)"),
+            .init(relativePath: "Library/Application Support/gurd_cache/2373bbcf94c1b893dad48961d0a2d086/aweme_splash_preload_resource",
+                  label: "抖音开屏互动动效预加载资源 (aweme_splash_preload_resource)")
+        ],
         "ctrip.com": [
             .init(relativePath: "Library/Caches/LoadingImages", label: "携程开屏启动图缓存 (LoadingImages)")
         ],
@@ -359,7 +429,39 @@ enum AdRules {
         ],
         "com.cainiao.cnwireless": [
             .init(relativePath: "Library/Caches/com.pinterest.PINDiskCache.CNLaunchSplashFileDiskCache",
-                  label: "菜鸟开屏广告缓存 (CNLaunchSplash)")
+                  label: "菜鸟开屏广告缓存 (CNLaunchSplash)"),
+            .init(relativePath: "Library/Preferences/CNGLaunchSplashPrefetchAds.plist",
+                  label: "菜鸟开屏预加载广告配置 (CNGLaunchSplashPrefetchAds.plist)"),
+            .init(relativePath: "Library/Caches/com.pinterest.CNSplashDiskCache.CNGHomeSecondFloorDiskFileCache",
+                  label: "菜鸟开屏/首页二楼缓存 (CNSplashDiskCache)"),
+            .init(relativePath: "Library/Caches/cn_buadsdk_file_cache",
+                  label: "菜鸟穿山甲文件缓存 (cn_buadsdk_file_cache)"),
+            .init(relativePath: "Library/Caches/csj_spalshCaches",
+                  label: "穿山甲开屏广告缓存 (csj_spalshCaches)"),
+            .init(relativePath: "Library/Caches/csj_rewardfullCaches",
+                  label: "穿山甲激励/全屏广告缓存 (csj_rewardfullCaches)"),
+            .init(relativePath: "Library/Caches/bu_rewardCaches",
+                  label: "穿山甲激励广告缓存 (bu_rewardCaches)"),
+            .init(relativePath: "Library/Caches/com.BUAdSDK.bumedia",
+                  label: "穿山甲媒体缓存 (BUAdSDK)"),
+            .init(relativePath: "Library/Caches/com.CSJAdSDK.bumedia",
+                  label: "穿山甲媒体缓存 (CSJAdSDK)"),
+            .init(relativePath: "Library/Caches/com.pangle.bumedia",
+                  label: "穿山甲媒体缓存 (Pangle)"),
+            .init(relativePath: "Library/Caches/com.hackemist.CSJSDImageCache",
+                  label: "穿山甲图片缓存 (CSJSDImageCache)"),
+            .init(relativePath: "Library/Caches/com.bytedance.ADUnion.BU_SDImageCache",
+                  label: "穿山甲联盟图片缓存 (BU_SDImageCache)"),
+            .init(relativePath: "Documents/CNAdRecommendFlyVideoView",
+                  label: "菜鸟飞萤推荐视频广告缓存"),
+            .init(relativePath: "Documents/CNAdRecommendVideoView",
+                  label: "菜鸟推荐视频广告缓存"),
+            .init(relativePath: "Documents/CNAdRecommendVideo",
+                  label: "菜鸟推荐视频广告缓存"),
+            .init(relativePath: "Library/Caches/adx_prefetch_data",
+                  label: "菜鸟 ADX 预加载广告缓存 (adx_prefetch_data)"),
+            .init(relativePath: "Documents/adx_prefetch_data",
+                  label: "菜鸟 ADX 预加载广告缓存 (adx_prefetch_data)")
         ],
         "com.laiwang.DingTalk": [
             .init(relativePath: "Documents/splash_screen", label: "钉钉开屏广告与启动图缓存 (splash_screen)"),
