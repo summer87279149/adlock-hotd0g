@@ -393,7 +393,19 @@ enum AdRules {
             .init(relativePath: "Library/Caches/TTPlayerCache/topview",
                   label: "抖音 TopView 联动开屏视频缓存 (topview)"),
             .init(relativePath: "Library/Application Support/gurd_cache/2373bbcf94c1b893dad48961d0a2d086/aweme_splash_preload_resource",
-                  label: "抖音开屏互动动效预加载资源 (aweme_splash_preload_resource)")
+                  label: "抖音开屏互动动效预加载资源 (aweme_splash_preload_resource)"),
+            .init(relativePath: "Documents/mmkv/kTTAdSplashManagerModelsKeyV4",
+                  label: "抖音开屏排期模型缓存 (kTTAdSplashManagerModelsKeyV4)"),
+            .init(relativePath: "Documents/mmkv/kBDASplashGlobalConfigCacheId",
+                  label: "抖音 TopView 开屏预加载配置 (kBDASplashGlobalConfigCacheId)"),
+            .init(relativePath: "Documents/mmkv/kBDASplashDouyinPreloadCacheMMKVIdList",
+                  label: "抖音开屏预加载 ID 列表 (kBDASplashDouyinPreloadCacheMMKVIdList)"),
+            .init(relativePath: "Documents/mmkv/kBDASplashRealtimeCacheMMKVNewIdList",
+                  label: "抖音实时开屏 ID 列表 (kBDASplashRealtimeCacheMMKVNewIdList)"),
+            .init(relativePath: "Documents/mmkv/kBDASplashMMKVVersionCidList",
+                  label: "抖音开屏版本 CID 列表 (kBDASplashMMKVVersionCidList)"),
+            .init(relativePath: "Documents/mmkv/com.awesome.splash.live",
+                  label: "抖音直播 TopView 开屏缓存 (com.awesome.splash.live)")
         ],
         "ctrip.com": [
             .init(relativePath: "Library/Caches/LoadingImages", label: "携程开屏启动图缓存 (LoadingImages)")
